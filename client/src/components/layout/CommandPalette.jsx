@@ -6,6 +6,7 @@ import { StatusBadge } from '../common/Badge.jsx';
 export function CommandPalette({
   isOpen,
   onClose,
+  onToggle,
   products = [],
   onSelectSku,
   onNavigateTab
@@ -14,16 +15,17 @@ export function CommandPalette({
 
   useEffect(() => {
     const handleKeyDown = (e) => {
-      if ((e.metaKey || e.ctrlKey) && e.key === 'k') {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
-        onClose ? onClose(!isOpen) : null;
+        if (onToggle) onToggle();
+        else if (isOpen && onClose) onClose();
       } else if (e.key === 'Escape' && isOpen) {
         onClose();
       }
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen, onClose]);
+  }, [isOpen, onClose, onToggle]);
 
   if (!isOpen) return null;
 

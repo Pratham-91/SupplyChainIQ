@@ -104,9 +104,9 @@ export function ControlTower({ summary, products = [], onNavigateTab, onSelectSk
       <div className="ledger-panel grid grid-cols-1 md:grid-cols-12 divide-y md:divide-y-0 md:divide-x divide-[#1F2227] overflow-hidden">
         {/* Focal Anchor: Valuation & Margin */}
         <div className="md:col-span-5 p-4 flex flex-col justify-between min-w-0">
-          <div className="flex items-center justify-between text-[11px] font-medium text-[#8B949E]">
+          <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-medium text-[#8B949E]">
             <span>On-Hand Valuation · 30d Net Spread</span>
-            <span className="font-mono text-[#3FB950]">
+            <span className="font-mono text-[#3FB950] whitespace-nowrap">
               Rev ${Math.round(kpis.projected30DayRevenue / 1000)}k / Cost ${Math.round(kpis.projected30DaySpend / 1000)}k
             </span>
           </div>

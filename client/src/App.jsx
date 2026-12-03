@@ -188,6 +188,7 @@ export default function App() {
       <CommandPalette
         isOpen={isCommandPaletteOpen}
         onClose={() => setIsCommandPaletteOpen(false)}
+        onToggle={() => setIsCommandPaletteOpen((prev) => !prev)}
         products={products}
         onSelectSku={setSelectedSku}
         onNavigateTab={setActiveTab}

@@ -46,6 +46,17 @@ export default function App() {
     refreshAllData();
   }, []);
 
+  useEffect(() => {
+    const handleResize = () => {
+      if (window.innerWidth < 768) {
+        setIsSidebarCollapsed(true);
+      }
+    };
+    handleResize();
+    window.addEventListener('resize', handleResize);
+    return () => window.removeEventListener('resize', handleResize);
+  }, []);
+
   async function refreshAllData() {
     try {
       const [sumData, prodData, qData] = await Promise.all([

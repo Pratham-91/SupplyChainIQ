@@ -56,6 +56,9 @@ export function CommandPalette({
         />
 
         <motion.div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Search SKUs and screens"
           initial={{ opacity: 0, y: -8 }}
           animate={{ opacity: 1, y: 0 }}
           exit={{ opacity: 0, y: -8 }}

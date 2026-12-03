@@ -323,7 +323,9 @@ export function ControlTower({ summary, products = [], onNavigateTab, onSelectSk
                       <span className="text-base font-semibold font-mono tabular-nums text-[#E6EDF3] block">
                         {items.length}
                       </span>
-                      <span className="text-[10px] text-[#5A626D] block">SKUs</span>
+                      <span className="text-[10px] text-[#5A626D] block">
+                        {items.length === 1 ? 'SKU' : 'SKUs'}
+                      </span>
                       {hasCritical && (
                         <span className="absolute top-1.5 right-1.5 h-1.5 w-1.5 rounded-full bg-[#F85149]" title="Contains stockout risk SKU" />
                       )}

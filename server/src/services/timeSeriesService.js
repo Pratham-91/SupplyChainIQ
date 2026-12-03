@@ -214,11 +214,45 @@ export async function getProductTimeSeriesAndForecast(skuCode) {
 }
 
 /**
+ * Shared inventory status & runway metrics used consistently across
+ * Ledger Overview, Sidebar badges, and Replenishment Workbench.
+ */
+export function enrichProductInventory(p) {
+  const dailyDemand = Math.max(1, Math.round(p.currentStock > 100 ? p.currentStock / 25 : 15));
+  const doi = Number(((p.currentStock || 0) / dailyDemand).toFixed(1));
+  const safetyStock = p.safetyStock || Math.round(dailyDemand * 3);
+  const reorderPoint = p.reorderPoint || Math.round((dailyDemand * (p.avgLeadTimeDays || 7)) + safetyStock);
+
+  let calculatedStatus = 'Healthy';
+  if (doi < 7 || (p.currentStock || 0) <= safetyStock || p.lastStockoutFlag) {
+    calculatedStatus = 'Stockout Risk';
+  } else if ((p.currentStock || 0) <= reorderPoint) {
+    calculatedStatus = 'Reorder Now';
+  } else if (doi > 25) {
+    calculatedStatus = 'Overstocked';
+  }
+
+  return {
+    ...p,
+    warehouseId: p.warehouseId || 'WH_1',
+    supplierId: p.supplierId || 'SUP_1',
+    region: p.region || 'North',
+    dailyDemand,
+    daysOfInventory: doi,
+    safetyStock,
+    reorderPoint,
+    calculatedStatus,
+    recommendedOrderQty: Math.max(50, Math.round((reorderPoint * 1.5) - (p.currentStock || 0)) || Math.round(reorderPoint * 1.2))
+  };
+}
+
+/**
  * Aggregates monthly/weekly buy vs sell cashflow across all products
  */
 export async function getDashboardFinancialSummary() {
   const transactions = await db.getAllTransactions();
-  const products = await db.getAllProducts();
+  const rawProducts = await db.getAllProducts();
+  const products = rawProducts.map(enrichProductInventory);
 
   let totalInventoryValue = 0;
   let healthyCount = 0;
@@ -246,10 +280,11 @@ export async function getDashboardFinancialSummary() {
   for (const p of products) {
     const val = (p.currentStock || 0) * (p.avgBuyCost || 0);
     totalInventoryValue += val;
+    const effStatus = p.calculatedStatus || p.status;
 
-    if (p.status === 'Stockout Risk') atRiskCount++;
-    else if (p.status === 'Reorder Now') reorderCount++;
-    else if (p.status === 'Overstocked') overstockedCount++;
+    if (effStatus === 'Stockout Risk') atRiskCount++;
+    else if (effStatus === 'Reorder Now') reorderCount++;
+    else if (effStatus === 'Overstocked') overstockedCount++;
     else healthyCount++;
 
     const reg = p.region || 'North';
@@ -257,7 +292,7 @@ export async function getDashboardFinancialSummary() {
     rEntry.skus += 1;
     rEntry.stockUnits += (p.currentStock || 0);
     rEntry.stockValue += Math.round(val);
-    if (p.status === 'Stockout Risk' || p.status === 'Reorder Now') rEntry.atRisk += 1;
+    if (effStatus === 'Stockout Risk' || effStatus === 'Reorder Now') rEntry.atRisk += 1;
     regionMap.set(reg, rEntry);
 
     const wh = p.warehouseId || 'WH_1';
@@ -265,7 +300,7 @@ export async function getDashboardFinancialSummary() {
     wEntry.skus += 1;
     wEntry.stockUnits += (p.currentStock || 0);
     wEntry.stockValue += Math.round(val);
-    if (p.status === 'Stockout Risk' || p.status === 'Reorder Now') wEntry.atRisk += 1;
+    if (effStatus === 'Stockout Risk' || effStatus === 'Reorder Now') wEntry.atRisk += 1;
     warehouseMap.set(wh, wEntry);
 
     const key = `${p.abcCategory || 'B'}-${p.velocityCategory || 'Steady'}`;
@@ -277,7 +312,7 @@ export async function getDashboardFinancialSummary() {
         region: reg,
         currentStock: p.currentStock,
         reorderPoint: p.reorderPoint || null,
-        status: p.status
+        status: effStatus
       });
     }
   }

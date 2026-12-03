@@ -176,46 +176,46 @@ export async function seedInitialData() {
     memoryStore.purchaseOrders.set(po.poNumber, po);
   }
 
-  // Sample Quarantine Logs
+  // Sample Quarantine Logs (matching 14-column schema)
   const sampleQuarantine = [
     {
       uploadBatchId: 'BATCH-VENDOR-FEED-OCT',
-      rawRowData: { Item_No: 'SKU-ELEC-001', Type: 'SELL', Date: '2026-10-28', Quantity: -25, UnitPrice: 129, UoM: 'Piece' },
+      rawRowData: { SKU_ID: 'SKU-ELEC-001', Warehouse_ID: 'WH_1', Region: 'West', Date: '2026-10-28', Units_Sold: -25, Unit_Cost: 65, Unit_Price: 129 },
       errorType: 'NEGATIVE_QTY',
-      errorDescription: 'Row 14: Quantity -25 cannot be zero or negative.',
+      errorDescription: 'Row 14: Units_Sold (-25) cannot be negative.',
       suggestedFix: 'Convert typo to positive integer (+25).',
       status: 'PENDING'
     },
     {
       uploadBatchId: 'BATCH-VENDOR-FEED-OCT',
-      rawRowData: { Item_No: 'SKU-ELEC-002', Type: 'SELL', Date: '2026-10-27', Quantity: 3500, UnitPrice: 49, UoM: 'Piece' },
+      rawRowData: { SKU_ID: 'SKU-ELEC-002', Warehouse_ID: 'WH_1', Region: 'West', Date: '2026-10-27', Units_Sold: 3500, Unit_Cost: 22, Unit_Price: 49 },
       errorType: 'PRICE_OUTLIER',
-      errorDescription: 'Row 31: Spike Alert! Quantity of 3500 is >5x average daily volume (50/day). Extra zero typo.',
-      suggestedFix: 'Verify if intention was 350 pieces.',
+      errorDescription: 'Row 31: Units_Sold spike (3500) exceeds normal threshold.',
+      suggestedFix: 'Verify if intended value was 350.',
       status: 'PENDING'
     },
     {
       uploadBatchId: 'BATCH-VENDOR-FEED-OCT',
-      rawRowData: { Item_No: 'SKU-FMCG-011', Type: 'SELL', Date: '2026-10-29', Quantity: 15, UnitPrice: 'N/A', UoM: 'Pack' },
+      rawRowData: { SKU_ID: 'SKU-FMCG-011', Warehouse_ID: 'WH_1', Region: 'North', Date: '2026-10-29', Units_Sold: 15, Unit_Cost: 14, Unit_Price: 'N/A' },
       errorType: 'NON_NUMERIC',
-      errorDescription: 'Row 48: Unit price "N/A" must be a positive number.',
-      suggestedFix: 'Auto-fill with catalog average price ($28.00).',
+      errorDescription: 'Row 48: Unit_Price "N/A" must be a positive number.',
+      suggestedFix: 'Fill with catalog selling price ($28.00).',
       status: 'PENDING'
     },
     {
       uploadBatchId: 'BATCH-VENDOR-FEED-OCT',
-      rawRowData: { Item_No: 'SKU-ELEC-003', Type: 'SELL', Date: 'INVALID_DATE', Quantity: 10, UnitPrice: 79, UoM: 'Box', packConversionRatio: 10 },
+      rawRowData: { SKU_ID: 'SKU-ELEC-003', Warehouse_ID: 'WH_2', Region: 'North', Date: 'INVALID_DATE', Units_Sold: 10, Unit_Cost: 38, Unit_Price: 79 },
       errorType: 'MISSING_DATE',
-      errorDescription: 'Row 62: Invalid or unparseable transaction date "INVALID_DATE".',
-      suggestedFix: `Standardize to today's date (${today.toISOString().split('T')[0]}).`,
+      errorDescription: 'Row 62: Invalid or unparseable Date "INVALID_DATE".',
+      suggestedFix: `Standardize to ISO date (${today.toISOString().split('T')[0]}).`,
       status: 'PENDING'
     },
     {
       uploadBatchId: 'BATCH-VENDOR-FEED-OCT',
-      rawRowData: { Item_No: 'SKU-ELEC-001', Type: 'SELL', Date: '2026-10-30', Quantity: 8, UnitPrice: 25, UoM: 'Piece' },
+      rawRowData: { SKU_ID: 'SKU-ELEC-001', Warehouse_ID: 'WH_1', Region: 'West', Date: '2026-10-30', Units_Sold: 8, Unit_Cost: 65, Unit_Price: 25 },
       errorType: 'PRICE_BELOW_COST',
-      errorDescription: 'Row 75: Sell price ($25) is below average buy cost ($65). Margin leak detected!',
-      suggestedFix: 'Adjust to catalog retail price ($129.00).',
+      errorDescription: 'Row 75: Unit_Price ($25) is below Unit_Cost ($65).',
+      suggestedFix: 'Adjust Unit_Price above cost ($129.00).',
       status: 'PENDING'
     }
   ];

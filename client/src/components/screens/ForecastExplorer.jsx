@@ -495,6 +495,9 @@ export function ForecastExplorer({ selectedSku = 'SKU-ELEC-001', onSelectSku, pr
               className="fixed inset-0 bg-[#0B0C0E]/80"
             />
             <motion.div
+              role="dialog"
+              aria-modal="true"
+              aria-label="Model Benchmark — All SKUs"
               initial={{ opacity: 0, y: 8 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: 8 }}

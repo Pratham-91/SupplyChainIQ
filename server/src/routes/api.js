@@ -6,7 +6,7 @@
 import express from 'express';
 import { db } from '../db/dataStore.js';
 import { validateAndStandardizeBatch } from '../services/validationService.js';
-import { getProductTimeSeriesAndForecast, getDashboardFinancialSummary } from '../services/timeSeriesService.js';
+import { getProductTimeSeriesAndForecast, getDashboardFinancialSummary, enrichProductInventory } from '../services/timeSeriesService.js';
 import { generateBenchmarkTournamentAllSkus } from '../services/forecastingService.js';
 import { generateMessySampleCSV, seedInitialData } from '../db/seedData.js';
 
@@ -356,39 +356,7 @@ router.get('/forecasting/benchmark', async (req, res) => {
 router.get('/inventory/workbench', async (req, res) => {
   try {
     const products = await db.getAllProducts();
-    const enriched = [];
-
-    for (const p of products) {
-      const dailyDemand = Math.max(1, Math.round(p.currentStock > 100 ? p.currentStock / 25 : 15));
-      const doi = Number((p.currentStock / dailyDemand).toFixed(1));
-      const safetyStock = p.safetyStock || Math.round(dailyDemand * 3);
-      const reorderPoint = p.reorderPoint || Math.round((dailyDemand * (p.avgLeadTimeDays || 7)) + safetyStock);
-
-      let status = p.status || 'Healthy';
-      if (doi < 7 || p.currentStock <= safetyStock || p.lastStockoutFlag) {
-        status = 'Stockout Risk';
-      } else if (p.currentStock <= reorderPoint) {
-        status = 'Reorder Now';
-      } else if (doi > 45) {
-        status = 'Overstocked';
-      } else {
-        status = 'Healthy';
-      }
-
-      enriched.push({
-        ...p,
-        warehouseId: p.warehouseId || 'WH_1',
-        supplierId: p.supplierId || 'SUP_1',
-        region: p.region || 'North',
-        dailyDemand,
-        daysOfInventory: doi,
-        safetyStock,
-        reorderPoint,
-        calculatedStatus: status,
-        recommendedOrderQty: Math.max(50, Math.round((reorderPoint * 1.5) - p.currentStock) || Math.round(reorderPoint * 1.2))
-      });
-    }
-
+    const enriched = products.map(enrichProductInventory);
     return res.json(enriched);
   } catch (error) {
     return res.status(500).json({ error: error.message });

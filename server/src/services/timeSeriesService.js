@@ -33,11 +33,16 @@ export async function getProductTimeSeriesAndForecast(skuCode) {
         sellQty: 0,
         sellRevenueTotal: 0,
         leadTimeDays: tx.leadTimeDays || null,
-        wasStockoutDay: Boolean(tx.wasStockoutDay)
+        inventoryLevel: tx.inventoryLevel !== undefined && tx.inventoryLevel !== null ? tx.inventoryLevel : null,
+        wasStockoutDay: Boolean(tx.wasStockoutDay),
+        promotionalFlag: Boolean(tx.promotionalFlag)
       });
     }
 
     const entry = dateMap.get(d);
+    if (tx.inventoryLevel !== undefined && tx.inventoryLevel !== null) {
+      entry.inventoryLevel = tx.inventoryLevel;
+    }
     if (tx.type === 'BUY') {
       entry.buyQty += tx.quantity;
       entry.buyCostTotal += tx.quantity * tx.unitPrice;
@@ -46,6 +51,7 @@ export async function getProductTimeSeriesAndForecast(skuCode) {
       entry.sellQty += tx.quantity;
       entry.sellRevenueTotal += tx.quantity * tx.unitPrice;
       if (tx.wasStockoutDay) entry.wasStockoutDay = true;
+      if (tx.promotionalFlag) entry.promotionalFlag = true;
     }
   }
 
@@ -53,10 +59,12 @@ export async function getProductTimeSeriesAndForecast(skuCode) {
   const sortedDates = Array.from(dateMap.keys()).sort();
   const rawDailySeries = [];
 
-  let runningStock = Math.max(10, product.currentStock - 40); // Approximate historical starting stock
+  let runningStock = Math.max(10, product.currentStock - 40);
   for (const d of sortedDates) {
     const entry = dateMap.get(d);
-    runningStock = Math.max(0, runningStock + entry.buyQty - entry.sellQty);
+    runningStock = entry.inventoryLevel !== null
+      ? entry.inventoryLevel
+      : Math.max(0, runningStock + entry.buyQty - entry.sellQty);
     const avgBuyPrice = entry.buyQty > 0 ? entry.buyCostTotal / entry.buyQty : product.avgBuyCost;
     const avgSellPrice = entry.sellQty > 0 ? entry.sellRevenueTotal / entry.sellQty : product.sellingPrice;
 
@@ -66,6 +74,7 @@ export async function getProductTimeSeriesAndForecast(skuCode) {
       sales: entry.sellQty,
       closingStock: runningStock,
       wasStockoutDay: entry.wasStockoutDay || (entry.sellQty === 0 && runningStock === 0),
+      promotionalFlag: entry.promotionalFlag,
       avgBuyPrice: Number(avgBuyPrice.toFixed(2)),
       avgSellPrice: Number(avgSellPrice.toFixed(2)),
       marginSpread: Number((avgSellPrice - avgBuyPrice).toFixed(2)),
@@ -135,7 +144,8 @@ export async function getProductTimeSeriesAndForecast(skuCode) {
     leadTimes: buyLeadTimes.length > 0 ? buyLeadTimes : [product.avgLeadTimeDays || 7],
     forecast30: tournament.forecast30,
     dailyForecastArray: tournament.dailyForecastArray || [],
-    incomingPOs
+    incomingPOs,
+    explicitReorderPoint: product.reorderPoint || null
   });
 
   // Combine historical timeline + future 30-day forecast cone into single chart-friendly array
@@ -230,6 +240,9 @@ export async function getDashboardFinancialSummary() {
     'C-Slow': []
   };
 
+  const regionMap = new Map();
+  const warehouseMap = new Map();
+
   for (const p of products) {
     const val = (p.currentStock || 0) * (p.avgBuyCost || 0);
     totalInventoryValue += val;
@@ -239,12 +252,31 @@ export async function getDashboardFinancialSummary() {
     else if (p.status === 'Overstocked') overstockedCount++;
     else healthyCount++;
 
+    const reg = p.region || 'North';
+    const rEntry = regionMap.get(reg) || { region: reg, skus: 0, stockUnits: 0, stockValue: 0, atRisk: 0 };
+    rEntry.skus += 1;
+    rEntry.stockUnits += (p.currentStock || 0);
+    rEntry.stockValue += Math.round(val);
+    if (p.status === 'Stockout Risk' || p.status === 'Reorder Now') rEntry.atRisk += 1;
+    regionMap.set(reg, rEntry);
+
+    const wh = p.warehouseId || 'WH_1';
+    const wEntry = warehouseMap.get(wh) || { warehouseId: wh, skus: 0, stockUnits: 0, stockValue: 0, atRisk: 0 };
+    wEntry.skus += 1;
+    wEntry.stockUnits += (p.currentStock || 0);
+    wEntry.stockValue += Math.round(val);
+    if (p.status === 'Stockout Risk' || p.status === 'Reorder Now') wEntry.atRisk += 1;
+    warehouseMap.set(wh, wEntry);
+
     const key = `${p.abcCategory || 'B'}-${p.velocityCategory || 'Steady'}`;
     if (abcMatrix[key]) {
       abcMatrix[key].push({
         skuCode: p.skuCode,
         name: p.name,
+        warehouseId: wh,
+        region: reg,
         currentStock: p.currentStock,
+        reorderPoint: p.reorderPoint || null,
         status: p.status
       });
     }
@@ -302,6 +334,8 @@ export async function getDashboardFinancialSummary() {
       projected30DaySpend: projectedSpend
     },
     abcMatrix,
-    monthlyCashflow
+    monthlyCashflow,
+    regionSummary: Array.from(regionMap.values()).sort((a, b) => b.stockValue - a.stockValue),
+    warehouseSummary: Array.from(warehouseMap.values()).sort((a, b) => a.warehouseId.localeCompare(b.warehouseId))
   };
 }

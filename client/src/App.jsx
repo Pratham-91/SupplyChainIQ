@@ -14,21 +14,21 @@ import {
   fetchDashboardSummary,
   fetchProducts,
   fetchQuarantineLogs,
-  resetDatabaseSeed
+  resetDatabaseSeed,
 } from './services/api.js';
 
 export default function App() {
   const [activeTab, setActiveTab] = useState('control-tower');
-  const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
+  const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(() =>
+    typeof window !== 'undefined' ? window.innerWidth < 768 : false
+  );
   const [selectedSku, setSelectedSku] = useState('SKU-ELEC-001');
 
-  // Drawers & Modals
   const [isCommandPaletteOpen, setIsCommandPaletteOpen] = useState(false);
   const [isWhatIfOpen, setIsWhatIfOpen] = useState(false);
   const [isPoDrawerOpen, setIsPoDrawerOpen] = useState(false);
   const [poDrawerProduct, setPoDrawerProduct] = useState(null);
 
-  // Global State
   const [summary, setSummary] = useState(null);
   const [products, setProducts] = useState([]);
   const [quarantineCount, setQuarantineCount] = useState(5);
@@ -51,11 +51,16 @@ export default function App() {
       const [sumData, prodData, qData] = await Promise.all([
         fetchDashboardSummary().catch(() => null),
         fetchProducts().catch(() => []),
-        fetchQuarantineLogs('PENDING').catch(() => ({ logs: [] }))
+        fetchQuarantineLogs('PENDING').catch(() => ({ logs: [] })),
       ]);
 
       if (sumData) setSummary(sumData);
-      if (prodData) setProducts(prodData);
+      if (prodData) {
+        setProducts(prodData);
+        if (prodData.length > 0 && !prodData.some((p) => p.skuCode === selectedSku)) {
+          setSelectedSku(prodData[0].skuCode);
+        }
+      }
       if (qData?.logs) setQuarantineCount(qData.logs.length);
     } catch (err) {
       console.error('Data refresh error:', err);
@@ -71,7 +76,7 @@ export default function App() {
     try {
       await resetDatabaseSeed();
       await refreshAllData();
-      setToast({ type: 'success', message: 'Database reset and re-seeded successfully.' });
+      setToast({ type: 'success', message: 'Workspace reset to default 30-SKU dataset.' });
     } catch (err) {
       setToast({ type: 'error', message: `Reset error: ${err.message}` });
     } finally {
@@ -92,20 +97,18 @@ export default function App() {
   };
 
   return (
-    <div className="min-h-screen flex bg-black text-[#F5F5F7]">
-      {/* Sidebar Navigation */}
+    <div className="min-h-screen flex bg-[#0B0C0E] text-[#E6EDF3]">
       <Sidebar
         activeTab={activeTab}
         setActiveTab={setActiveTab}
         isCollapsed={isSidebarCollapsed}
         setIsCollapsed={setIsSidebarCollapsed}
-        atRiskCount={summary?.kpis?.atRiskSkus || 6}
+        atRiskCount={summary?.kpis?.atRiskSkus || 0}
         quarantinePendingCount={quarantineCount}
         onOpenWhatIf={() => handleOpenWhatIf(selectedSku)}
       />
 
-      {/* Main Content Area */}
-      <div className="flex-1 flex flex-col min-w-0 overflow-x-hidden bg-[#000000]">
+      <div className="flex-1 flex flex-col min-w-0 overflow-x-hidden bg-[#0B0C0E]">
         <Navbar
           onOpenCommandPalette={() => setIsCommandPaletteOpen(true)}
           onOpenWhatIf={() => handleOpenWhatIf(selectedSku)}
@@ -114,7 +117,7 @@ export default function App() {
           isSeeding={isSeeding}
         />
 
-        <main className="flex-1 p-6 md:p-8 max-w-7xl mx-auto w-full">
+        <main className="flex-1 p-5 md:p-6 max-w-7xl mx-auto w-full">
           <AnimatePresence mode="wait">
             {activeTab === 'control-tower' && (
               <ControlTower
@@ -171,7 +174,6 @@ export default function App() {
         </main>
       </div>
 
-      {/* Global Command Palette (⌘K) */}
       <CommandPalette
         isOpen={isCommandPaletteOpen}
         onClose={() => setIsCommandPaletteOpen(false)}
@@ -180,7 +182,6 @@ export default function App() {
         onNavigateTab={setActiveTab}
       />
 
-      {/* What-If Simulator Slide-Out Drawer */}
       <WhatIfSimulatorDrawer
         isOpen={isWhatIfOpen}
         onClose={() => setIsWhatIfOpen(false)}
@@ -189,7 +190,6 @@ export default function App() {
         onOpenCreatePo={handleOpenCreatePo}
       />
 
-      {/* Purchase Order Replenishment Drawer */}
       <PurchaseOrderDrawer
         isOpen={isPoDrawerOpen}
         onClose={() => setIsPoDrawerOpen(false)}
@@ -197,25 +197,25 @@ export default function App() {
         onPoCreated={() => refreshAllData()}
       />
 
-      {/* Floating Toast Notification */}
+      {/* Solid matte toast (no glass/blur) */}
       <AnimatePresence>
         {toast && (
           <motion.div
-            initial={{ opacity: 0, y: -20, scale: 0.95 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: -20, scale: 0.95 }}
-            transition={{ duration: 0.2 }}
-            className={`fixed top-5 right-5 z-50 flex items-center gap-2.5 rounded-full px-4 py-2 text-xs font-medium shadow-2xl backdrop-blur-xl border ${
+            initial={{ opacity: 0, y: -12 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -12 }}
+            transition={{ duration: 0.16 }}
+            className={`fixed top-4 right-4 z-50 flex items-center gap-2.5 rounded-md px-3.5 py-2 text-xs font-medium shadow-xl border ${
               toast.type === 'error'
-                ? 'bg-[#FF453A]/15 text-[#FF453A] border-[#FF453A]/30'
-                : 'bg-[#30D158]/15 text-[#30D158] border-[#30D158]/30'
+                ? 'bg-[#121418] text-[#FF7B72] border-[#F85149]/40'
+                : 'bg-[#121418] text-[#3FB950] border-[#2EA043]/40'
             }`}
           >
-            <span className={`h-2 w-2 rounded-full ${toast.type === 'error' ? 'bg-[#FF453A]' : 'bg-[#30D158]'}`} />
+            <span className={`h-1.5 w-1.5 rounded-full ${toast.type === 'error' ? 'bg-[#F85149]' : 'bg-[#2EA043]'}`} />
             <span>{toast.message}</span>
             <button
               onClick={() => setToast(null)}
-              className="ml-2 text-neutral-400 hover:text-white"
+              className="ml-2 text-[#8B949E] hover:text-[#E6EDF3]"
             >
               ✕
             </button>

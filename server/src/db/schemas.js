@@ -10,13 +10,20 @@ export const ProductSchema = new Schema({
   skuCode: { type: String, required: true, unique: true, index: true },
   name: { type: String, required: true },
   category: { type: String, required: true },
+  warehouseId: { type: String, default: 'WH_1', index: true },
+  supplierId: { type: String, default: 'SUP_1' },
+  region: { type: String, default: 'North', index: true },
   baseUnit: { type: String, default: 'Piece' },
   packConversionRatio: { type: Number, default: 1 }, // e.g. 1 Box = 10 Pieces
   currentStock: { type: Number, default: 0 },
+  reorderPoint: { type: Number, default: null },
+  safetyStock: { type: Number, default: null },
   avgBuyCost: { type: Number, required: true },
   sellingPrice: { type: Number, required: true },
   supplierName: { type: String, required: true },
   avgLeadTimeDays: { type: Number, default: 7 },
+  lastPromotionFlag: { type: Boolean, default: false },
+  lastStockoutFlag: { type: Boolean, default: false },
   abcCategory: { type: String, enum: ['A', 'B', 'C'], default: 'B' },
   velocityCategory: { type: String, enum: ['Fast', 'Steady', 'Slow'], default: 'Steady' },
   status: {
@@ -31,9 +38,16 @@ export const TransactionSchema = new Schema({
   skuCode: { type: String, required: true, index: true },
   type: { type: String, enum: ['BUY', 'SELL'], required: true },
   date: { type: String, required: true, index: true }, // YYYY-MM-DD
-  quantity: { type: Number, required: true }, // Normalized to base unit
+  quantity: { type: Number, required: true }, // Units_Sold or Order_Quantity
   unitPrice: { type: Number, required: true },
-  leadTimeDays: { type: Number, default: null }, // for BUY records
+  unitCost: { type: Number, default: null },
+  warehouseId: { type: String, default: null },
+  supplierId: { type: String, default: null },
+  region: { type: String, default: null },
+  inventoryLevel: { type: Number, default: null },
+  reorderPoint: { type: Number, default: null },
+  orderQuantity: { type: Number, default: 0 },
+  leadTimeDays: { type: Number, default: null },
   wasStockoutDay: { type: Boolean, default: false },
   promotionalFlag: { type: Boolean, default: false }
 }, { timestamps: true });

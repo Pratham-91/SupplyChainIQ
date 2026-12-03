@@ -97,6 +97,28 @@ export const db = {
     }
   },
 
+  async upsertProductsBulk(productsArray) {
+    if (!Array.isArray(productsArray) || productsArray.length === 0) return 0;
+
+    if (isUsingMongo()) {
+      const ops = productsArray.map((prod) => ({
+        updateOne: {
+          filter: { skuCode: prod.skuCode },
+          update: { $set: prod },
+          upsert: true
+        }
+      }));
+      await ProductModel.bulkWrite(ops, { ordered: false });
+      return productsArray.length;
+    }
+
+    for (const prod of productsArray) {
+      const existing = memoryStore.products.get(prod.skuCode) || {};
+      memoryStore.products.set(prod.skuCode, { ...existing, ...prod });
+    }
+    return productsArray.length;
+  },
+
   // TRANSACTIONS
   async getAllTransactions(filter = {}) {
     if (isUsingMongo()) {
@@ -119,8 +141,9 @@ export const db = {
     return result.sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
   },
 
-  async insertTransactions(records) {
+  async insertTransactions(records, options = {}) {
     if (records.length === 0) return 0;
+    const { skipStockInc = false } = options;
 
     const formatted = records.map(rec => ({
       skuCode: rec.skuCode,
@@ -128,6 +151,13 @@ export const db = {
       date: rec.date.includes('T') ? rec.date.split('T')[0] : rec.date,
       quantity: Number(rec.quantity),
       unitPrice: Number(rec.unitPrice),
+      unitCost: rec.unitCost !== undefined && rec.unitCost !== null ? Number(rec.unitCost) : null,
+      warehouseId: rec.warehouseId || null,
+      supplierId: rec.supplierId || null,
+      region: rec.region || null,
+      inventoryLevel: rec.inventoryLevel !== undefined && rec.inventoryLevel !== null ? Number(rec.inventoryLevel) : null,
+      reorderPoint: rec.reorderPoint !== undefined && rec.reorderPoint !== null ? Number(rec.reorderPoint) : null,
+      orderQuantity: rec.orderQuantity !== undefined && rec.orderQuantity !== null ? Number(rec.orderQuantity) : 0,
       leadTimeDays: rec.leadTimeDays ? Number(rec.leadTimeDays) : null,
       wasStockoutDay: Boolean(rec.wasStockoutDay),
       promotionalFlag: Boolean(rec.promotionalFlag)
@@ -136,13 +166,21 @@ export const db = {
     if (isUsingMongo()) {
       await TransactionModel.insertMany(formatted, { ordered: false });
 
-      // Update current stocks in Mongo
-      for (const rec of formatted) {
-        const delta = rec.type === 'BUY' ? rec.quantity : -rec.quantity;
-        await ProductModel.updateOne(
-          { skuCode: rec.skuCode },
-          { $inc: { currentStock: delta } }
-        );
+      if (!skipStockInc) {
+        const netDeltas = new Map();
+        for (const rec of formatted) {
+          const delta = rec.type === 'BUY' ? rec.quantity : -rec.quantity;
+          netDeltas.set(rec.skuCode, (netDeltas.get(rec.skuCode) || 0) + delta);
+        }
+        const ops = Array.from(netDeltas.entries()).map(([skuCode, delta]) => ({
+          updateOne: {
+            filter: { skuCode },
+            update: { $inc: { currentStock: delta } }
+          }
+        }));
+        if (ops.length > 0) {
+          await ProductModel.bulkWrite(ops, { ordered: false });
+        }
       }
       return formatted.length;
     }
@@ -152,11 +190,13 @@ export const db = {
         id: `TX-${Date.now()}-${Math.random().toString(36).substr(2, 6)}`,
         ...item
       });
-      const prod = memoryStore.products.get(item.skuCode);
-      if (prod) {
-        if (item.type === 'BUY') prod.currentStock += item.quantity;
-        else if (item.type === 'SELL') prod.currentStock = Math.max(0, prod.currentStock - item.quantity);
-        memoryStore.products.set(prod.skuCode, prod);
+      if (!skipStockInc) {
+        const prod = memoryStore.products.get(item.skuCode);
+        if (prod) {
+          if (item.type === 'BUY') prod.currentStock += item.quantity;
+          else if (item.type === 'SELL') prod.currentStock = Math.max(0, prod.currentStock - item.quantity);
+          memoryStore.products.set(prod.skuCode, prod);
+        }
       }
     }
     return formatted.length;

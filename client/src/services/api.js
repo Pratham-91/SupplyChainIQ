@@ -7,7 +7,7 @@
 const DIRECT_BACKEND = import.meta.env.VITE_API_URL || 'http://127.0.0.1:5000';
 
 async function fetchWithFallback(endpoint, options = {}) {
-  // 1. Try relative path first (seamless for both Vite proxy & Express static serving)
+  // Try relative /api proxy first before direct backend URL
   try {
     const res = await fetch(`/api${endpoint}`, options);
     if (res.ok || res.status < 500) {
@@ -50,11 +50,11 @@ export async function fetchProductForecast(skuCode) {
   return res.json();
 }
 
-export async function uploadAndValidateCSV(rows, batchId) {
+export async function uploadAndValidateCSV(rows, batchId, mode = 'append') {
   const res = await fetchWithFallback('/upload/parse-and-validate', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ rows, batchId })
+    body: JSON.stringify({ rows, batchId, mode })
   });
   if (!res.ok) {
     const errorData = await res.json().catch(() => ({}));

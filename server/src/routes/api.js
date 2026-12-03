@@ -19,17 +19,41 @@ const router = express.Router();
  */
 router.post('/upload/parse-and-validate', async (req, res) => {
   try {
-    const { rows, batchId } = req.body;
+    const { rows, batchId, mode } = req.body;
     if (!Array.isArray(rows) || rows.length === 0) {
       return res.status(400).json({ error: 'Payload must contain a non-empty "rows" array.' });
+    }
+
+    if (mode === 'replace') {
+      const { memoryStore, isUsingMongo } = await import('../db/dataStore.js');
+      const { ProductModel, TransactionModel, QuarantineLogModel } = await import('../db/schemas.js');
+      memoryStore.products.clear();
+      memoryStore.transactions = [];
+      memoryStore.quarantineLogs.clear();
+      memoryStore.dataQualityMetrics = { totalUploadedRows: 0, validRows: 0, quarantinedRows: 0, resolvedRows: 0 };
+      if (isUsingMongo()) {
+        await Promise.all([
+          ProductModel.deleteMany({}),
+          TransactionModel.deleteMany({}),
+          QuarantineLogModel.deleteMany({})
+        ]);
+      }
+      cachedBenchmark = null;
     }
 
     const currentBatchId = batchId || `BATCH-${Date.now()}`;
     const validationResult = await validateAndStandardizeBatch(rows, currentBatchId);
 
+    // Upsert/update SKU catalog entries derived from snapshot rows
+    if (validationResult.productUpdates?.length > 0) {
+      await db.upsertProductsBulk(validationResult.productUpdates);
+    }
+
     // Save valid records into transactions
     if (validationResult.validRecords.length > 0) {
-      await db.insertTransactions(validationResult.validRecords);
+      await db.insertTransactions(validationResult.validRecords, {
+        skipStockInc: Boolean(validationResult.hasSnapshotStock)
+      });
     }
 
     // Save bad records into quarantine_logs
@@ -50,6 +74,7 @@ router.post('/upload/parse-and-validate', async (req, res) => {
       totalRows: validationResult.totalRows,
       validCount: validationResult.validRecords.length,
       quarantinedCount: validationResult.quarantinedRecords.length,
+      upsertedSkus: validationResult.productUpdates?.length || 0,
       qualityScore: db.getQualityScore(),
       quarantinedRecords: validationResult.quarantinedRecords
     });
@@ -141,33 +166,48 @@ router.post('/quarantine/auto-fix-all', async (req, res) => {
 
     for (const log of pendingLogs) {
       const raw = { ...log.rawRowData };
-      const sku = (raw.skuCode || raw.sku || raw.item_no || 'SKU-ELEC-001').toUpperCase();
-      const product = productMap.get(sku) || allProducts[0];
+      const sku = (raw.SKU_ID || raw.skuCode || raw.sku || raw.item_no || allProducts[0]?.skuCode || 'SKU-ELEC-001').toString().toUpperCase();
+      const product = productMap.get(sku) || allProducts[0] || {
+        skuCode: sku,
+        avgBuyCost: 12,
+        sellingPrice: 20,
+        avgLeadTimeDays: 7
+      };
 
-      // Fix quantity: absolute value and remove extra-zero typo if outlier
-      let qty = Math.abs(Number(raw.quantity ?? raw.qty ?? 10)) || 10;
+      // Fix quantity: handle Units_Sold or quantity
+      let qty = Math.abs(Number(raw.Units_Sold ?? raw.unitsSold ?? raw.quantity ?? raw.qty ?? 10)) || 10;
       if (log.errorType === 'PRICE_OUTLIER' && qty > 500) {
-        qty = Math.round(qty / 10); // Fix extra zero
+        qty = Math.round(qty / 10);
       }
 
-      // Fix price: use product average selling or buy price
-      let price = Number(raw.unitPrice ?? raw.price ?? 0);
-      if (price <= 0 || log.errorType === 'PRICE_BELOW_COST' || log.errorType === 'NON_NUMERIC') {
-        price = (raw.type === 'BUY' ? product.avgBuyCost : product.sellingPrice);
+      // Fix price: use Unit_Price / Unit_Cost or product baseline
+      let price = Number(raw.Unit_Price ?? raw.unitPrice ?? raw.price ?? 0);
+      const cost = Number(raw.Unit_Cost ?? raw.unitCost ?? product.avgBuyCost ?? 12);
+      if (isNaN(price) || price <= 0 || log.errorType === 'PRICE_BELOW_COST' || log.errorType === 'NON_NUMERIC') {
+        price = (raw.type === 'BUY' ? cost : Math.max(product.sellingPrice || 20, Number((cost * 1.4).toFixed(2))));
       }
 
       // Fix date
-      const date = raw.date || new Date().toISOString().split('T')[0];
+      const rawDateStr = String(raw.Date || raw.date || '');
+      const validDate = /^\d{4}-\d{2}-\d{2}$/.test(rawDateStr)
+        ? rawDateStr
+        : new Date().toISOString().split('T')[0];
 
       const validRecord = {
         skuCode: product.skuCode,
         type: (raw.type || 'SELL').toUpperCase() === 'BUY' ? 'BUY' : 'SELL',
-        date,
+        date: validDate,
         quantity: qty,
         unitPrice: price,
-        leadTimeDays: product.avgLeadTimeDays,
-        wasStockoutDay: false,
-        promotionalFlag: false
+        unitCost: cost,
+        warehouseId: raw.Warehouse_ID || raw.warehouseId || product.warehouseId || 'WH_1',
+        supplierId: raw.Supplier_ID || raw.supplierId || product.supplierId || 'SUP_1',
+        region: raw.Region || raw.region || product.region || 'North',
+        inventoryLevel: raw.Inventory_Level !== undefined && !isNaN(Number(raw.Inventory_Level)) ? Math.max(0, Number(raw.Inventory_Level)) : null,
+        reorderPoint: raw.Reorder_Point !== undefined && !isNaN(Number(raw.Reorder_Point)) ? Number(raw.Reorder_Point) : (product.reorderPoint || null),
+        leadTimeDays: Number(raw.Supplier_Lead_Time_Days || raw.leadTimeDays || product.avgLeadTimeDays || 7),
+        wasStockoutDay: Boolean(Number(raw.Stockout_Flag || 0)),
+        promotionalFlag: Boolean(Number(raw.Promotion_Flag || 0))
       };
 
       fixedTransactions.push(validRecord);
@@ -319,29 +359,33 @@ router.get('/inventory/workbench', async (req, res) => {
     const enriched = [];
 
     for (const p of products) {
-      // Calculate daily demand run-rate roughly based on stock & status
-      const dailyDemand = Math.max(1, Math.round(p.currentStock > 100 ? p.currentStock / 25 : 12));
+      const dailyDemand = Math.max(1, Math.round(p.currentStock > 100 ? p.currentStock / 25 : 15));
       const doi = Number((p.currentStock / dailyDemand).toFixed(1));
-      const safetyStock = Math.round(dailyDemand * 3);
-      const reorderPoint = Math.round((dailyDemand * (p.avgLeadTimeDays || 7)) + safetyStock);
+      const safetyStock = p.safetyStock || Math.round(dailyDemand * 3);
+      const reorderPoint = p.reorderPoint || Math.round((dailyDemand * (p.avgLeadTimeDays || 7)) + safetyStock);
 
       let status = p.status || 'Healthy';
-      if (doi < 7 || p.currentStock <= safetyStock) {
+      if (doi < 7 || p.currentStock <= safetyStock || p.lastStockoutFlag) {
         status = 'Stockout Risk';
       } else if (p.currentStock <= reorderPoint) {
         status = 'Reorder Now';
-      } else if (doi > 60) {
+      } else if (doi > 45) {
         status = 'Overstocked';
+      } else {
+        status = 'Healthy';
       }
 
       enriched.push({
         ...p,
+        warehouseId: p.warehouseId || 'WH_1',
+        supplierId: p.supplierId || 'SUP_1',
+        region: p.region || 'North',
         dailyDemand,
         daysOfInventory: doi,
         safetyStock,
         reorderPoint,
         calculatedStatus: status,
-        recommendedOrderQty: Math.max(50, Math.round(reorderPoint * 1.5))
+        recommendedOrderQty: Math.max(50, Math.round((reorderPoint * 1.5) - p.currentStock) || Math.round(reorderPoint * 1.2))
       });
     }
 

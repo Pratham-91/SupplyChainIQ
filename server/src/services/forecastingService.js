@@ -547,7 +547,8 @@ export function computeInventoryPlan({
   leadTimes,
   forecast30,
   dailyForecastArray = [],
-  incomingPOs = []
+  incomingPOs = [],
+  explicitReorderPoint = null
 }) {
   const salesVals = dailySalesHistory.length > 0 ? dailySalesHistory : [10];
   const maxDailySales = Math.max(...salesVals, 1);
@@ -566,8 +567,9 @@ export function computeInventoryPlan({
     ? Math.max(1, Math.round(forecast30.slice(0, 7).reduce((a, b) => a + b, 0) / 7))
     : Math.max(1, Math.round(avgDailySales));
 
-  // Formula: Reorder Point (ROP) = (Forecasted Daily Demand x Supplier Avg Lead Time) + Safety Stock
-  const reorderPoint = Math.round((forecastedDailyDemand * avgLeadTime) + safetyStock);
+  // Formula: Reorder Point (ROP) = explicit Reorder_Point from catalog/CSV if set, else (Demand x Lead Time) + Safety Stock
+  const computedRop = Math.round((forecastedDailyDemand * avgLeadTime) + safetyStock);
+  const reorderPoint = explicitReorderPoint && explicitReorderPoint > 0 ? Math.round(explicitReorderPoint) : computedRop;
 
   // Days of Inventory Remaining (DoI)
   const daysOfInventory = Number((currentStock / (forecastedDailyDemand || 1)).toFixed(1));

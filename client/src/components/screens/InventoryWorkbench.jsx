@@ -1,32 +1,31 @@
 import React, { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
 import {
-  Boxes,
   Search,
   SlidersHorizontal,
-  ShoppingCart,
   TrendingUp,
   ArrowUpDown,
   RefreshCw,
-  ExternalLink,
-  AlertCircle
+  AlertCircle,
 } from 'lucide-react';
 import { StatusBadge, AbcBadge } from '../common/Badge.jsx';
+import { RopRunwayStrip } from '../common/RopRunwayStrip.jsx';
 import { fetchInventoryWorkbench } from '../../services/api.js';
 
 export function InventoryWorkbench({
   onSelectSku,
   onOpenWhatIf,
-  onOpenCreatePo
+  onOpenCreatePo,
 }) {
   const [products, setProducts] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [activeTab, setActiveTab] = useState('ALL');
+  const [warehouseFilter, setWarehouseFilter] = useState('ALL');
+  const [regionFilter, setRegionFilter] = useState('ALL');
   const [sortField, setSortField] = useState('daysOfInventory');
   const [sortDirection, setSortDirection] = useState('asc');
-  const [categoryFilter, setCategoryFilter] = useState('ALL');
 
   useEffect(() => {
     loadWorkbenchData();
@@ -39,30 +38,34 @@ export function InventoryWorkbench({
       const data = await fetchInventoryWorkbench();
       setProducts(data || []);
     } catch (err) {
-      setErrorMessage(err.message || 'Failed to load inventory data');
+      setErrorMessage(err.message || 'Failed to load replenishment ledger');
     } finally {
       setIsLoading(false);
     }
   }
 
-  const categories = ['ALL', ...Array.from(new Set(products.map(p => p.category)))];
+  const warehouses = ['ALL', ...Array.from(new Set(products.map((p) => p.warehouseId || 'WH_1'))).sort()];
+  const regions = ['ALL', ...Array.from(new Set(products.map((p) => p.region || 'North'))).sort()];
 
   const filteredProducts = products.filter((p) => {
     const status = p.calculatedStatus || p.status;
     const matchesTab = activeTab === 'ALL' || status === activeTab;
-    const matchesCat = categoryFilter === 'ALL' || p.category === categoryFilter;
+    const matchesWh = warehouseFilter === 'ALL' || (p.warehouseId || 'WH_1') === warehouseFilter;
+    const matchesReg = regionFilter === 'ALL' || (p.region || 'North') === regionFilter;
+    const q = searchQuery.toLowerCase();
     const matchesSearch =
-      p.skuCode.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      p.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      p.supplierName.toLowerCase().includes(searchQuery.toLowerCase());
+      !q ||
+      p.skuCode?.toLowerCase().includes(q) ||
+      p.name?.toLowerCase().includes(q) ||
+      p.supplierId?.toLowerCase().includes(q) ||
+      p.supplierName?.toLowerCase().includes(q);
 
-    return matchesTab && matchesCat && matchesSearch;
+    return matchesTab && matchesWh && matchesReg && matchesSearch;
   });
 
   const sortedProducts = [...filteredProducts].sort((a, b) => {
-    let aVal = a[sortField];
-    let bVal = b[sortField];
-
+    const aVal = a[sortField] ?? 0;
+    const bVal = b[sortField] ?? 0;
     if (typeof aVal === 'string') {
       return sortDirection === 'asc' ? aVal.localeCompare(bVal) : bVal.localeCompare(aVal);
     }
@@ -80,299 +83,242 @@ export function InventoryWorkbench({
 
   const statusCounts = {
     all: products.length,
-    critical: products.filter(p => (p.calculatedStatus || p.status) === 'Stockout Risk').length,
-    reorder: products.filter(p => (p.calculatedStatus || p.status) === 'Reorder Now').length,
-    healthy: products.filter(p => (p.calculatedStatus || p.status) === 'Healthy').length,
-    overstocked: products.filter(p => (p.calculatedStatus || p.status) === 'Overstocked').length
+    critical: products.filter((p) => (p.calculatedStatus || p.status) === 'Stockout Risk').length,
+    reorder: products.filter((p) => (p.calculatedStatus || p.status) === 'Reorder Now').length,
+    healthy: products.filter((p) => (p.calculatedStatus || p.status) === 'Healthy').length,
+    overstocked: products.filter((p) => (p.calculatedStatus || p.status) === 'Overstocked').length,
   };
+
+  const tabs = [
+    { id: 'ALL', label: `All (${statusCounts.all})` },
+    { id: 'Stockout Risk', label: `Stockout Risk (${statusCounts.critical})` },
+    { id: 'Reorder Now', label: `Below ROP (${statusCounts.reorder})` },
+    { id: 'Healthy', label: `Healthy (${statusCounts.healthy})` },
+    { id: 'Overstocked', label: `Excess (${statusCounts.overstocked})` },
+  ];
 
   return (
     <motion.div
-      initial={{ opacity: 0, y: 8 }}
+      initial={{ opacity: 0, y: 6 }}
       animate={{ opacity: 1, y: 0 }}
-      exit={{ opacity: 0, y: -8 }}
-      transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] }}
-      className="space-y-6"
+      transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
+      className="space-y-4"
     >
       {/* Header */}
-      <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 pb-2">
+      <div className="flex flex-col md:flex-row md:items-end justify-between gap-3">
         <div>
-          <div className="flex items-center gap-2 text-xs font-medium text-neutral-400 mb-1">
-            <span>Inventory Workbench</span>
-            <span>•</span>
-            <span className="text-[#30D158]">Replenishment Queue</span>
-          </div>
-          <h1 className="text-3xl font-semibold tracking-tight text-white">
-            Replenishment & Coverage Ledger
+          <h1 className="text-xl font-semibold tracking-tight text-[#E6EDF3]">
+            Replenishment Ledger
           </h1>
-          <p className="mt-1 text-sm text-neutral-400 max-w-xl">
-            Live days-of-inventory coverage, run-rates, safety buffer limits, and one-click purchase dispatch.
+          <p className="mt-0.5 text-[12.5px] text-[#8B949E]">
+            Live Inventory_Level vs. Reorder_Point runway, supplier lead times, and order dispatch queue.
           </p>
         </div>
 
         <button
           onClick={loadWorkbenchData}
-          className="flex items-center gap-2 rounded-full border border-white/[0.08] bg-white/[0.04] px-4 py-2 text-xs font-medium text-neutral-300 hover:bg-white/[0.08] hover:text-white transition-all active:scale-[0.98]"
+          className="flex items-center gap-1.5 rounded-md border border-[#1F2227] bg-[#121418] hover:border-[#2C313A] hover:bg-[#181B20] px-3 py-1.5 text-[12px] font-medium text-[#E6EDF3] transition-colors self-start md:self-auto"
         >
-          <RefreshCw className={`h-3.5 w-3.5 ${isLoading ? 'animate-spin text-[#0071E3]' : ''}`} />
-          <span>Refresh Run-Rates</span>
+          <RefreshCw className={`h-3.5 w-3.5 text-[#8B949E] ${isLoading ? 'animate-spin text-[#2F81F7]' : ''}`} />
+          <span>Refresh</span>
         </button>
       </div>
 
-      {/* Error Banner */}
       {errorMessage && (
-        <motion.div
-          initial={{ opacity: 0, y: -4 }}
-          animate={{ opacity: 1, y: 0 }}
-          className="flex items-center justify-between rounded-xl border border-[#FF453A]/30 bg-[#FF453A]/10 px-4 py-3 text-xs text-[#FF453A]"
-        >
+        <div className="flex items-center justify-between rounded-md border border-[#F85149]/30 bg-[#F85149]/10 px-3.5 py-2.5 text-xs text-[#FF7B72]">
           <div className="flex items-center gap-2">
             <AlertCircle className="h-4 w-4 shrink-0" />
             <span>{errorMessage}</span>
           </div>
-          <button
-            onClick={() => setErrorMessage(null)}
-            className="text-neutral-400 hover:text-white"
-          >
-            ✕
-          </button>
-        </motion.div>
+          <button onClick={() => setErrorMessage(null)} className="text-[#8B949E] hover:text-[#E6EDF3]">✕</button>
+        </div>
       )}
 
-      {/* Filter Toolbar: iOS Segmented Tabs */}
-      <div className="apple-card p-4 space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex rounded-full bg-white/[0.04] p-1 text-[11px] border border-white/[0.08] flex-wrap">
+      {/* Filter Bar */}
+      <div className="ledger-panel p-3 flex flex-col xl:flex-row xl:items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-1 bg-[#0B0C0E] p-1 rounded-md border border-[#1F2227]">
+          {tabs.map((tab) => (
             <button
-              onClick={() => setActiveTab('ALL')}
-              className={`px-3 py-1 rounded-full transition-all ${
-                activeTab === 'ALL' ? 'bg-white text-black font-medium shadow-apple-sm' : 'text-neutral-400 hover:text-white'
+              key={tab.id}
+              onClick={() => setActiveTab(tab.id)}
+              className={`px-2.5 py-1 rounded text-[11.5px] font-medium transition-colors ${
+                activeTab === tab.id
+                  ? 'bg-[#181B20] text-[#E6EDF3]'
+                  : 'text-[#8B949E] hover:text-[#E6EDF3]'
               }`}
             >
-              All Items ({statusCounts.all})
+              {tab.label}
             </button>
-            <button
-              onClick={() => setActiveTab('Stockout Risk')}
-              className={`px-3 py-1 rounded-full transition-all ${
-                activeTab === 'Stockout Risk' ? 'bg-[#FF453A] text-white font-medium shadow-apple-sm' : 'text-neutral-400 hover:text-white'
-              }`}
-            >
-              Critical Risk ({statusCounts.critical})
-            </button>
-            <button
-              onClick={() => setActiveTab('Reorder Now')}
-              className={`px-3 py-1 rounded-full transition-all ${
-                activeTab === 'Reorder Now' ? 'bg-[#FF9F0A] text-white font-medium shadow-apple-sm' : 'text-neutral-400 hover:text-white'
-              }`}
-            >
-              Reorder ({statusCounts.reorder})
-            </button>
-            <button
-              onClick={() => setActiveTab('Healthy')}
-              className={`px-3 py-1 rounded-full transition-all ${
-                activeTab === 'Healthy' ? 'bg-[#30D158] text-black font-medium shadow-apple-sm' : 'text-neutral-400 hover:text-white'
-              }`}
-            >
-              Balanced ({statusCounts.healthy})
-            </button>
-            <button
-              onClick={() => setActiveTab('Overstocked')}
-              className={`px-3 py-1 rounded-full transition-all ${
-                activeTab === 'Overstocked' ? 'bg-[#BF5AF2] text-white font-medium shadow-apple-sm' : 'text-neutral-400 hover:text-white'
-              }`}
-            >
-              Overstocked ({statusCounts.overstocked})
-            </button>
+          ))}
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="relative flex-1 sm:w-56">
+            <Search className="pointer-events-none absolute left-2.5 top-2 h-3.5 w-3.5 text-[#5A626D]" />
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Search SKU_ID, supplier…"
+              className="w-full rounded-md border border-[#1F2227] bg-[#0B0C0E] px-2.5 py-1.5 pl-8 text-xs text-[#E6EDF3] placeholder-[#5A626D] outline-none focus:border-[#2F81F7]"
+            />
           </div>
 
-          <div className="flex items-center gap-3 w-full sm:w-auto">
-            <div className="relative flex-1 sm:w-64">
-              <Search className="pointer-events-none absolute left-3 top-2.5 h-3.5 w-3.5 text-neutral-500" />
-              <input
-                type="text"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search items, SKU, vendor..."
-                className="w-full rounded-full border border-white/[0.08] bg-white/[0.03] px-3 py-1.5 pl-8 text-xs text-white placeholder-neutral-500 outline-none focus:border-white/30"
-              />
-            </div>
+          <select
+            value={warehouseFilter}
+            onChange={(e) => setWarehouseFilter(e.target.value)}
+            className="rounded-md border border-[#1F2227] bg-[#0B0C0E] px-2.5 py-1.5 text-xs font-mono text-[#E6EDF3] outline-none focus:border-[#2F81F7]"
+          >
+            {warehouses.map((w) => (
+              <option key={w} value={w}>{w === 'ALL' ? 'All Warehouses' : w}</option>
+            ))}
+          </select>
 
-            <select
-              value={categoryFilter}
-              onChange={(e) => setCategoryFilter(e.target.value)}
-              className="rounded-full border border-white/[0.08] bg-[#0A0A0C] px-3 py-1.5 text-xs text-white outline-none focus:border-white/30"
-            >
-              {categories.map((c) => (
-                <option key={c} value={c}>{c}</option>
-              ))}
-            </select>
-          </div>
+          <select
+            value={regionFilter}
+            onChange={(e) => setRegionFilter(e.target.value)}
+            className="rounded-md border border-[#1F2227] bg-[#0B0C0E] px-2.5 py-1.5 text-xs text-[#E6EDF3] outline-none focus:border-[#2F81F7]"
+          >
+            {regions.map((r) => (
+              <option key={r} value={r}>{r === 'ALL' ? 'All Regions' : r}</option>
+            ))}
+          </select>
         </div>
       </div>
 
-      {/* Grid */}
-      <div className="apple-card overflow-hidden">
+      {/* Ruled Table */}
+      <div className="ledger-panel overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
             <thead>
-              <tr className="border-b border-white/[0.06] bg-white/[0.02] text-neutral-400 font-medium select-none">
-                <th onClick={() => handleSort('skuCode')} className="p-3.5 cursor-pointer hover:text-white">
-                  <div className="flex items-center gap-1.5">
-                    <span>SKU / Product</span>
-                    <ArrowUpDown className="h-3 w-3 text-neutral-500" />
-                  </div>
+              <tr className="border-b border-[#1F2227] bg-[#0D0F12] text-[#8B949E] font-medium text-[11px] select-none">
+                <th onClick={() => handleSort('skuCode')} className="px-2.5 py-2.5 cursor-pointer hover:text-[#E6EDF3]">
+                  <span className="inline-flex items-center gap-1">SKU_ID <ArrowUpDown className="h-3 w-3 text-[#5A626D]" /></span>
                 </th>
-                <th onClick={() => handleSort('category')} className="p-3.5 cursor-pointer hover:text-white">
-                  <span>Category</span>
+                <th onClick={() => handleSort('warehouseId')} className="px-2.5 py-2.5 cursor-pointer hover:text-[#E6EDF3] whitespace-nowrap">WH · Region</th>
+                <th className="px-2.5 py-2.5 whitespace-nowrap">Supplier</th>
+                <th className="px-2 py-2.5 whitespace-nowrap">Class</th>
+                <th onClick={() => handleSort('currentStock')} className="px-2.5 py-2.5 cursor-pointer hover:text-[#E6EDF3] min-w-[148px]">
+                  Inventory vs. ROP
                 </th>
-                <th className="p-3.5">Tier</th>
-                <th onClick={() => handleSort('currentStock')} className="p-3.5 cursor-pointer hover:text-white text-right">
-                  <span>On-Hand</span>
+                <th onClick={() => handleSort('dailyDemand')} className="px-2 py-2.5 cursor-pointer hover:text-[#E6EDF3] text-right whitespace-nowrap">
+                  Sold/d
                 </th>
-                <th onClick={() => handleSort('dailyDemand')} className="p-3.5 cursor-pointer hover:text-white text-right">
-                  <span>Run-Rate</span>
+                <th onClick={() => handleSort('daysOfInventory')} className="px-2 py-2.5 cursor-pointer hover:text-[#E6EDF3] text-right whitespace-nowrap">
+                  DoI
                 </th>
-                <th onClick={() => handleSort('daysOfInventory')} className="p-3.5 cursor-pointer hover:text-white min-w-[140px]">
-                  <span>Coverage (DoI)</span>
-                </th>
-                <th className="p-3.5 text-right">Buffer Limits (SS / ROP)</th>
-                <th className="p-3.5 text-center">Status</th>
-                <th className="p-3.5 text-right">Action</th>
+                <th className="px-2.5 py-2.5">Status</th>
+                <th className="px-2.5 py-2.5 text-right">Action</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-white/[0.04]">
+            <tbody className="divide-y divide-[#1F2227]">
               {isLoading && products.length === 0 ? (
                 Array.from({ length: 6 }).map((_, idx) => (
-                  <tr key={`skel-${idx}`} className="animate-pulse">
-                    <td className="p-3.5">
-                      <div className="h-4 w-24 rounded bg-white/[0.06] skeleton mb-1" />
-                      <div className="h-3 w-40 rounded bg-white/[0.03] skeleton" />
-                    </td>
-                    <td className="p-3.5"><div className="h-4 w-20 rounded bg-white/[0.06] skeleton" /></td>
-                    <td className="p-3.5"><div className="h-4 w-12 rounded bg-white/[0.06] skeleton" /></td>
-                    <td className="p-3.5 text-right"><div className="h-4 w-16 rounded bg-white/[0.06] skeleton ml-auto" /></td>
-                    <td className="p-3.5 text-right"><div className="h-4 w-12 rounded bg-white/[0.06] skeleton ml-auto" /></td>
-                    <td className="p-3.5"><div className="h-3 w-28 rounded bg-white/[0.06] skeleton" /></td>
-                    <td className="p-3.5 text-right"><div className="h-3 w-24 rounded bg-white/[0.06] skeleton ml-auto" /></td>
-                    <td className="p-3.5 text-center"><div className="h-5 w-20 rounded-full bg-white/[0.06] skeleton mx-auto" /></td>
-                    <td className="p-3.5 text-right"><div className="h-7 w-20 rounded-full bg-white/[0.06] skeleton ml-auto" /></td>
+                  <tr key={`skel-${idx}`}>
+                    <td className="px-2.5 py-2.5"><div className="h-4 w-24 skeleton mb-1" /><div className="h-3 w-32 skeleton" /></td>
+                    <td className="px-2.5 py-2.5"><div className="h-4 w-16 skeleton" /></td>
+                    <td className="px-2.5 py-2.5"><div className="h-4 w-20 skeleton" /></td>
+                    <td className="px-2 py-2.5"><div className="h-4 w-10 skeleton" /></td>
+                    <td className="px-2.5 py-2.5"><div className="h-5 w-32 skeleton" /></td>
+                    <td className="px-2 py-2.5"><div className="h-4 w-10 skeleton ml-auto" /></td>
+                    <td className="px-2.5 py-2.5"><div className="h-4 w-10 skeleton ml-auto" /></td>
+                    <td className="px-2.5 py-2.5"><div className="h-5 w-18 skeleton" /></td>
+                    <td className="px-2.5 py-2.5"><div className="h-6 w-16 skeleton ml-auto" /></td>
                   </tr>
                 ))
               ) : (
-                sortedProducts.map((p, index) => {
+                sortedProducts.map((p) => {
                   const status = p.calculatedStatus || p.status;
                   const doi = p.daysOfInventory || 0;
-                  const doiProgress = Math.min(100, (doi / 45) * 100);
 
                   return (
-                    <motion.tr
-                      key={p.skuCode}
-                      initial={{ opacity: 0, y: 4 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      transition={{ duration: 0.2, delay: Math.min(index * 0.02, 0.3) }}
-                      className="hover:bg-white/[0.02] transition-colors group"
-                    >
-                      <td className="p-3.5 max-w-[220px]">
-                        <div className="flex flex-col">
-                          <span className="font-mono font-medium text-white group-hover:text-[#2997FF] transition-colors">
-                            {p.skuCode}
-                          </span>
-                          <span className="text-neutral-300 font-normal truncate text-[11px] mt-0.5" title={p.name}>
-                            {p.name}
-                          </span>
-                          <span className="text-neutral-500 text-[10px] truncate">
-                            {p.supplierName} • {p.avgLeadTimeDays}d lead
-                          </span>
-                        </div>
+                    <tr key={p.skuCode} className="hover:bg-[#14171C] transition-colors group">
+                      <td className="px-2.5 py-2.5 max-w-[165px]">
+                        <button
+                          onClick={() => onSelectSku(p.skuCode)}
+                          className="font-mono font-semibold text-[#E6EDF3] group-hover:text-[#2F81F7] transition-colors text-left block truncate max-w-full"
+                        >
+                          {p.skuCode}
+                        </button>
+                        <span className="text-[11px] text-[#8B949E] truncate block" title={p.name}>
+                          {p.name}
+                        </span>
                       </td>
 
-                      <td className="p-3.5 text-neutral-400 text-[11px] whitespace-nowrap">
-                        {p.category}
+                      <td className="px-2.5 py-2.5 whitespace-nowrap font-mono text-[11px]">
+                        <span className="text-[#E6EDF3]">{p.warehouseId || 'WH_1'}</span>
+                        <span className="text-[#5A626D] mx-1">·</span>
+                        <span className="text-[#8B949E]">{p.region || 'North'}</span>
                       </td>
 
-                      <td className="p-3.5 whitespace-nowrap">
+                      <td className="px-2.5 py-2.5 whitespace-nowrap">
+                        <span className="font-mono text-[11px] text-[#E6EDF3] block">{p.supplierId || 'SUP_1'}</span>
+                        <span className="text-[10.5px] text-[#5A626D] font-mono">
+                          {p.avgLeadTimeDays}d · ${p.avgBuyCost}
+                        </span>
+                      </td>
+
+                      <td className="px-2 py-2.5 whitespace-nowrap">
                         <AbcBadge category={p.abcCategory} velocity={p.velocityCategory} />
                       </td>
 
-                      <td className="p-3.5 text-right font-mono font-medium text-white whitespace-nowrap">
-                        {p.currentStock} {p.baseUnit}s
+                      <td className="px-2.5 py-2.5 whitespace-nowrap">
+                        <RopRunwayStrip
+                          currentStock={p.currentStock || 0}
+                          reorderPoint={p.reorderPoint || 200}
+                          safetyStock={p.safetyStock || 50}
+                          leadTimeDays={p.avgLeadTimeDays || 7}
+                          compact
+                        />
                       </td>
 
-                      <td className="p-3.5 text-right font-mono text-[#30D158] font-medium whitespace-nowrap">
-                        {p.dailyDemand}/d
+                      <td className="px-2 py-2.5 text-right font-mono tabular-nums text-[#E6EDF3] whitespace-nowrap">
+                        {p.dailyDemand}
                       </td>
 
-                      <td className="p-3.5 whitespace-nowrap">
-                        <div className="flex flex-col gap-1">
-                          <div className="flex items-center justify-between text-[11px]">
-                            <span className={`font-mono font-medium ${
-                              doi < 7 ? 'text-[#FF453A]' : doi <= 14 ? 'text-[#FF9F0A]' : 'text-neutral-300'
-                            }`}>
-                              {doi} Days
-                            </span>
-                          </div>
-                          <div className="h-1 w-full rounded-full bg-white/[0.06] overflow-hidden">
-                            <div
-                              className={`h-full rounded-full ${
-                                doi < 7 ? 'bg-[#FF453A]' : doi <= 14 ? 'bg-[#FF9F0A]' : 'bg-[#30D158]'
-                              }`}
-                              style={{ width: `${doiProgress}%` }}
-                            />
-                          </div>
-                        </div>
+                      <td className="px-2 py-2.5 text-right font-mono tabular-nums whitespace-nowrap">
+                        <span className={doi < 7 ? 'text-[#FF7B72]' : doi <= 14 ? 'text-[#E3B341]' : 'text-[#8B949E]'}>
+                          {doi}d
+                        </span>
                       </td>
 
-                      <td className="p-3.5 text-right font-mono text-[11px] whitespace-nowrap text-neutral-400">
-                        <span>SS: {p.safetyStock}</span>
-                        <span className="text-neutral-600 mx-1">|</span>
-                        <span>ROP: {p.reorderPoint}</span>
-                      </td>
-
-                      <td className="p-3.5 text-center whitespace-nowrap">
+                      <td className="px-2.5 py-2.5 whitespace-nowrap">
                         <StatusBadge status={status} size="sm" />
                       </td>
 
-                      <td className="p-3.5 text-right whitespace-nowrap">
-                        <div className="flex items-center justify-end gap-1.5">
-                          <motion.button
-                            whileHover={{ scale: 1.15 }}
-                            whileTap={{ scale: 0.9 }}
+                      <td className="px-2.5 py-2.5 text-right whitespace-nowrap">
+                        <div className="flex items-center justify-end gap-0.5">
+                          <button
                             onClick={() => onSelectSku(p.skuCode)}
-                            className="rounded-full p-1.5 text-neutral-400 hover:bg-white/[0.06] hover:text-white transition-colors"
-                            title="Forecast"
+                            className="rounded p-1 text-[#8B949E] hover:bg-[#181B20] hover:text-[#E6EDF3] transition-colors"
+                            title="Inspect Demand Forecast"
                           >
                             <TrendingUp className="h-3.5 w-3.5" />
-                          </motion.button>
-
-                          <motion.button
-                            whileHover={{ scale: 1.15 }}
-                            whileTap={{ scale: 0.9 }}
+                          </button>
+                          <button
                             onClick={() => onOpenWhatIf(p.skuCode)}
-                            className="rounded-full p-1.5 text-neutral-400 hover:bg-white/[0.06] hover:text-white transition-colors"
-                            title="Simulate"
+                            className="rounded p-1 text-[#8B949E] hover:bg-[#181B20] hover:text-[#E6EDF3] transition-colors"
+                            title="Run Stress Simulator"
                           >
                             <SlidersHorizontal className="h-3.5 w-3.5" />
-                          </motion.button>
-
-                          <motion.button
-                            whileHover={{ scale: 1.05 }}
-                            whileTap={{ scale: 0.95 }}
+                          </button>
+                          <button
                             onClick={() => onOpenCreatePo(p)}
-                            className="rounded-full bg-[#0071E3] hover:bg-[#0077ED] px-3 py-1 text-xs font-medium text-white transition-all shadow-apple-sm"
+                            className="ml-1 rounded-md bg-[#2F81F7] hover:bg-[#388BFD] px-2 py-1 text-[11px] font-medium text-white transition-colors"
                           >
                             Order
-                          </motion.button>
+                          </button>
                         </div>
                       </td>
-                    </motion.tr>
+                    </tr>
                   );
                 })
               )}
 
               {!isLoading && sortedProducts.length === 0 && (
                 <tr>
-                  <td colSpan="9" className="p-12 text-center text-neutral-500">
-                    No catalog items match your search criteria.
+                  <td colSpan="9" className="p-10 text-center text-[#5A626D]">
+                    No SKUs match the selected warehouse, region, or status filters.
                   </td>
                 </tr>
               )}

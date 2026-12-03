@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
+import { AnimatePresence, motion } from 'framer-motion';
 import { Search, X, TrendingUp, Boxes, FileSpreadsheet, LayoutDashboard, ChevronRight, ShoppingCart } from 'lucide-react';
-import { StatusBadge, AbcBadge } from '../common/Badge.jsx';
+import { StatusBadge } from '../common/Badge.jsx';
 
 export function CommandPalette({
   isOpen,
@@ -28,63 +28,63 @@ export function CommandPalette({
   if (!isOpen) return null;
 
   const filteredProducts = products.filter((p) =>
-    p.skuCode.toLowerCase().includes(query.toLowerCase()) ||
-    p.name.toLowerCase().includes(query.toLowerCase()) ||
-    p.category.toLowerCase().includes(query.toLowerCase())
+    p.skuCode?.toLowerCase().includes(query.toLowerCase()) ||
+    p.name?.toLowerCase().includes(query.toLowerCase()) ||
+    p.warehouseId?.toLowerCase().includes(query.toLowerCase()) ||
+    p.region?.toLowerCase().includes(query.toLowerCase()) ||
+    p.supplierId?.toLowerCase().includes(query.toLowerCase())
   ).slice(0, 8);
 
   const quickNav = [
-    { id: 'control-tower', label: 'Dashboard', icon: LayoutDashboard },
-    { id: 'forecast-explorer', label: 'Forecast Explorer', icon: TrendingUp },
-    { id: 'inventory-workbench', label: 'Replenishment', icon: Boxes },
-    { id: 'purchase-orders', label: 'Purchase Orders', icon: ShoppingCart },
-    { id: 'data-studio', label: 'Data Quality', icon: FileSpreadsheet },
+    { id: 'control-tower',       label: 'Ledger Overview',   icon: LayoutDashboard },
+    { id: 'inventory-workbench', label: 'Replenishment',     icon: Boxes },
+    { id: 'forecast-explorer',   label: 'Demand Forecast',   icon: TrendingUp },
+    { id: 'purchase-orders',     label: 'Purchase Orders',   icon: ShoppingCart },
+    { id: 'data-studio',         label: 'CSV Ingestion',     icon: FileSpreadsheet },
   ];
 
   return (
     <AnimatePresence>
-      <div className="fixed inset-0 z-50 flex items-start justify-center pt-24 p-4">
-        {/* Backdrop */}
+      <div className="fixed inset-0 z-50 flex items-start justify-center pt-20 p-4">
         <motion.div
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
+          transition={{ duration: 0.14 }}
           onClick={onClose}
-          className="fixed inset-0 bg-black/60 backdrop-blur-md"
+          className="fixed inset-0 bg-[#0B0C0E]/80"
         />
 
-        {/* Modal Window */}
         <motion.div
-          initial={{ opacity: 0, scale: 0.98, y: -10 }}
-          animate={{ opacity: 1, scale: 1, y: 0 }}
-          exit={{ opacity: 0, scale: 0.98, y: -10 }}
-          transition={{ duration: 0.25, ease: [0.16, 1, 0.3, 1] }}
-          className="relative w-full max-w-xl overflow-hidden rounded-2xl border border-white/[0.1] bg-[#141416] shadow-apple-card"
+          initial={{ opacity: 0, y: -8 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={{ opacity: 0, y: -8 }}
+          transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
+          className="relative w-full max-w-xl overflow-hidden rounded-lg border border-[#2C313A] bg-[#121418] shadow-2xl"
         >
-          {/* Spotlight Search Header */}
-          <div className="flex items-center border-b border-white/[0.06] px-4 py-3.5">
-            <Search className="h-4 w-4 text-neutral-400 shrink-0" />
+          <div className="flex items-center border-b border-[#1F2227] px-4 py-3">
+            <Search className="h-4 w-4 text-[#5A626D] shrink-0" />
             <input
               type="text"
               autoFocus
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search catalog, SKU, or feature..."
-              className="ml-3 flex-1 bg-transparent text-sm text-white placeholder-neutral-500 outline-none"
+              placeholder="Search SKU_ID, Warehouse_ID, Region, or screen…"
+              className="ml-3 flex-1 bg-transparent text-[13px] text-[#E6EDF3] placeholder-[#5A626D] outline-none"
             />
             <button
               onClick={onClose}
-              className="rounded-full p-1 text-neutral-500 hover:text-white"
+              className="rounded p-1 text-[#5A626D] hover:text-[#E6EDF3]"
             >
               <X className="h-4 w-4" />
             </button>
           </div>
 
-          <div className="max-h-96 overflow-y-auto p-2">
+          <div className="max-h-96 overflow-y-auto p-2 divide-y divide-[#1F2227]">
             {!query && (
-              <div className="mb-2">
-                <div className="px-3 py-1.5 text-[11px] font-medium text-neutral-500 uppercase tracking-tight">
-                  Views
+              <div className="pb-2">
+                <div className="px-2.5 py-1.5 text-[11px] font-medium text-[#5A626D]">
+                  Screens
                 </div>
                 {quickNav.map((nav) => {
                   const Icon = nav.icon;
@@ -95,22 +95,22 @@ export function CommandPalette({
                         onNavigateTab(nav.id);
                         onClose();
                       }}
-                      className="flex w-full items-center justify-between rounded-xl px-3 py-2 text-xs font-medium text-neutral-300 hover:bg-white/[0.06] hover:text-white transition-colors"
+                      className="flex w-full items-center justify-between rounded-md px-2.5 py-2 text-[12.5px] font-medium text-[#E6EDF3] hover:bg-[#181B20] transition-colors"
                     >
                       <div className="flex items-center gap-2.5">
-                        <Icon className="h-4 w-4 text-neutral-400" />
+                        <Icon className="h-3.5 w-3.5 text-[#8B949E]" />
                         <span>{nav.label}</span>
                       </div>
-                      <ChevronRight className="h-3.5 w-3.5 text-neutral-600" />
+                      <ChevronRight className="h-3.5 w-3.5 text-[#5A626D]" />
                     </button>
                   );
                 })}
               </div>
             )}
 
-            <div>
-              <div className="px-3 py-1.5 text-[11px] font-medium text-neutral-500 uppercase tracking-tight">
-                Items ({filteredProducts.length})
+            <div className="pt-2">
+              <div className="px-2.5 py-1.5 text-[11px] font-medium text-[#5A626D]">
+                SKUs ({filteredProducts.length})
               </div>
               {filteredProducts.map((p) => (
                 <button
@@ -120,24 +120,28 @@ export function CommandPalette({
                     onNavigateTab('forecast-explorer');
                     onClose();
                   }}
-                  className="flex w-full items-center justify-between rounded-xl px-3 py-2 text-xs text-left hover:bg-white/[0.06] transition-colors group"
+                  className="flex w-full items-center justify-between rounded-md px-2.5 py-2 text-left hover:bg-[#181B20] transition-colors group"
                 >
-                  <div className="flex flex-col">
+                  <div className="min-w-0 pr-3">
                     <div className="flex items-center gap-2">
-                      <span className="font-mono text-white group-hover:text-[#2997FF] transition-colors">
+                      <span className="font-mono text-[12px] font-semibold text-[#E6EDF3] group-hover:text-[#2F81F7]">
                         {p.skuCode}
                       </span>
-                      <AbcBadge category={p.abcCategory} velocity={p.velocityCategory} />
+                      <span className="text-[10.5px] font-mono text-[#8B949E]">
+                        {p.warehouseId || 'WH_1'} · {p.region || 'North'}
+                      </span>
                     </div>
-                    <span className="text-neutral-400 font-normal truncate max-w-sm mt-0.5 text-[11px]">
+                    <span className="text-[11.5px] text-[#8B949E] truncate block mt-0.5">
                       {p.name}
                     </span>
                   </div>
 
-                  <div className="flex items-center gap-3">
-                    <div className="text-right">
-                      <div className="text-[11px] text-neutral-500">Stock</div>
-                      <div className="font-mono text-white text-xs">{p.currentStock}</div>
+                  <div className="flex items-center gap-3 shrink-0">
+                    <div className="text-right font-mono tabular-nums">
+                      <div className="text-[11.5px] text-[#E6EDF3]">{p.currentStock} on hand</div>
+                      {p.reorderPoint && (
+                        <div className="text-[10px] text-[#5A626D]">ROP {p.reorderPoint}</div>
+                      )}
                     </div>
                     <StatusBadge status={p.status} size="sm" />
                   </div>
@@ -145,16 +149,16 @@ export function CommandPalette({
               ))}
 
               {filteredProducts.length === 0 && (
-                <div className="p-8 text-center text-xs text-neutral-500">
-                  No catalog items found matching "{query}".
+                <div className="p-8 text-center text-xs text-[#5A626D]">
+                  No SKUs match "{query}".
                 </div>
               )}
             </div>
           </div>
 
-          <div className="border-t border-white/[0.06] bg-black/40 px-4 py-2 flex items-center justify-between text-[11px] text-neutral-500">
-            <span>Press ESC to dismiss</span>
-            <span>Select any item to jump straight into its 30-day trajectory</span>
+          <div className="border-t border-[#1F2227] bg-[#0D0F12] px-4 py-2 flex items-center justify-between text-[11px] text-[#5A626D] font-mono">
+            <span>ESC to close</span>
+            <span>Enter SKU to inspect 30-day demand curve</span>
           </div>
         </motion.div>
       </div>

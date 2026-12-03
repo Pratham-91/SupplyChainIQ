@@ -1,88 +1,61 @@
 import React from 'react';
-import { motion } from 'framer-motion';
 import {
   Search,
   SlidersHorizontal,
   FileSpreadsheet,
   RefreshCw,
-  Command,
 } from 'lucide-react';
 
 export function Navbar({ onOpenCommandPalette, onOpenWhatIf, onLoadMessyDemo, onResetSeed, isSeeding = false }) {
   return (
-    <header className="sticky top-0 z-30 flex h-[60px] w-full items-center justify-between border-b border-white/[0.07] bg-black/80 px-5 backdrop-blur-2xl select-none">
-      {/* Search trigger */}
-      <div className="flex items-center gap-4">
-        <motion.button
-          whileHover={{ scale: 1.01 }}
-          whileTap={{ scale: 0.99 }}
+    <header className="sticky top-0 z-20 flex h-14 w-full items-center justify-between gap-2 border-b border-[#1F2227] bg-[#0D0F12] px-3 sm:px-5 select-none">
+      {/* Search + Live DB indicator */}
+      <div className="flex items-center gap-3 min-w-0 flex-1">
+        <button
           onClick={onOpenCommandPalette}
-          className="flex items-center gap-3 rounded-full border border-white/[0.08] bg-white/[0.03] px-4 py-1.5 text-neutral-400 hover:border-white/[0.14] hover:bg-white/[0.06] hover:text-neutral-200 transition-all w-64 md:w-72 justify-between group"
+          className="flex items-center gap-2 rounded-md border border-[#1F2227] bg-[#0B0C0E] px-2.5 sm:px-3 py-1.5 text-[#8B949E] hover:border-[#2C313A] hover:text-[#E6EDF3] transition-colors w-full max-w-[175px] sm:max-w-[260px] md:w-80 justify-between min-w-0"
         >
-          <div className="flex items-center gap-2.5">
-            <Search className="h-3.5 w-3.5 text-neutral-500 group-hover:text-neutral-300 transition-colors" />
-            <span className="text-[12px] font-normal tracking-tight">Search SKUs, orders, forecasts…</span>
+          <div className="flex items-center gap-2 min-w-0">
+            <Search className="h-3.5 w-3.5 text-[#5A626D] shrink-0" />
+            <span className="text-[12px] truncate hidden sm:inline">Jump to SKU, warehouse, or view…</span>
+            <span className="text-[12px] truncate sm:hidden">Search SKUs…</span>
           </div>
-          <div className="flex items-center gap-0.5 rounded bg-white/[0.07] px-1.5 py-0.5 text-[10px] font-mono text-neutral-500">
-            <Command className="h-2.5 w-2.5" />
-            <span>K</span>
-          </div>
-        </motion.button>
+          <span className="keycap shrink-0 hidden sm:inline-flex">Ctrl K</span>
+        </button>
 
-        {/* Live DB status indicator */}
-        <div className="hidden lg:flex items-center gap-1.5 text-[11.5px] font-medium text-neutral-500">
-          <span className="h-1.5 w-1.5 rounded-full bg-[#30D158] status-pulse" />
-          <span>Live • MongoDB Atlas</span>
+        <div className="hidden lg:flex items-center gap-2 text-[11px] font-mono text-[#5A626D] shrink-0">
+          <span className="h-1.5 w-1.5 rounded-full bg-[#2EA043]" />
+          <span>MongoDB Atlas synced</span>
         </div>
       </div>
 
-      {/* Right actions */}
-      <div className="flex items-center gap-2">
-        <motion.button
-          whileHover={{ scale: 1.02 }}
-          whileTap={{ scale: 0.97 }}
+      {/* Actions */}
+      <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+        <button
           onClick={onLoadMessyDemo}
-          className="flex items-center gap-2 rounded-full border border-white/[0.08] bg-white/[0.03] px-3.5 py-1.5 text-[12px] font-medium text-neutral-300 hover:bg-white/[0.07] hover:text-white transition-all"
-          title="Import vendor feed with anomalies"
+          className="flex items-center gap-1.5 rounded-md border border-[#1F2227] bg-[#121418] hover:border-[#2C313A] hover:bg-[#181B20] px-2.5 sm:px-3 py-1.5 text-[12px] font-medium text-[#E6EDF3] transition-colors whitespace-nowrap shrink-0"
+          title="Open CSV ingestion pipeline"
         >
-          <FileSpreadsheet className="h-3.5 w-3.5 text-neutral-400" />
-          <span className="hidden sm:inline">Import Feed</span>
-        </motion.button>
+          <FileSpreadsheet className="h-3.5 w-3.5 text-[#8B949E]" />
+          <span className="hidden sm:inline">Upload CSV</span>
+        </button>
 
-        <motion.button
-          whileHover={{ scale: 1.02 }}
-          whileTap={{ scale: 0.97 }}
+        <button
           onClick={onOpenWhatIf}
-          className="flex items-center gap-2 rounded-full bg-[#0071E3] hover:bg-[#0080F5] px-4 py-1.5 text-[12px] font-medium text-white shadow-sm transition-all"
+          className="flex items-center gap-1.5 rounded-md bg-[#2F81F7] hover:bg-[#388BFD] px-2.5 sm:px-3.5 py-1.5 text-[12px] font-medium text-white transition-colors whitespace-nowrap shrink-0"
         >
           <SlidersHorizontal className="h-3.5 w-3.5" />
           <span>What-If</span>
-        </motion.button>
+        </button>
 
-        <motion.button
-          whileHover={{ rotate: isSeeding ? 0 : 45 }}
-          whileTap={{ scale: 0.95 }}
+        <button
           onClick={onResetSeed}
           disabled={isSeeding}
-          className="rounded-full border border-white/[0.08] bg-white/[0.03] p-2 text-neutral-400 hover:bg-white/[0.08] hover:text-white transition-all disabled:opacity-40"
-          title="Reset to default dataset"
+          className="rounded-md border border-[#1F2227] bg-[#121418] hover:border-[#2C313A] hover:bg-[#181B20] p-1.5 text-[#8B949E] hover:text-[#E6EDF3] transition-colors disabled:opacity-40 shrink-0"
+          title="Reset workspace dataset"
         >
-          <RefreshCw className={`h-3.5 w-3.5 ${isSeeding ? 'animate-spin text-[#0071E3]' : ''}`} />
-        </motion.button>
-
-        {/* User avatar */}
-        <div className="ml-1.5 flex items-center gap-2.5 border-l border-white/[0.07] pl-3">
-          <motion.div
-            whileHover={{ scale: 1.08 }}
-            className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-full bg-gradient-to-b from-neutral-600 to-neutral-800 border border-white/[0.1] text-[11px] font-semibold text-white"
-          >
-            SP
-          </motion.div>
-          <div className="hidden xl:flex flex-col text-left">
-            <span className="text-[12px] font-medium text-neutral-200 leading-tight">Supply Planner</span>
-            <span className="text-[10px] text-neutral-500">Enterprise</span>
-          </div>
-        </div>
+          <RefreshCw className={`h-3.5 w-3.5 ${isSeeding ? 'animate-spin text-[#2F81F7]' : ''}`} />
+        </button>
       </div>
     </header>
   );

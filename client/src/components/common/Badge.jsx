@@ -2,39 +2,39 @@ import React from 'react';
 
 export function StatusBadge({ status, size = 'md' }) {
   const isSm = size === 'sm';
-  const sizeClass = isSm ? 'px-2 py-0.5 text-[11px]' : 'px-2.5 py-1 text-xs';
+  const sizeClass = isSm ? 'px-2 py-0.5 text-[11px]' : 'px-2.5 py-0.5 text-xs';
 
-  let dotColor = 'bg-neutral-400';
-  let badgeStyle = 'bg-neutral-900/60 text-neutral-300 border-neutral-800/80';
+  let dotColor = 'bg-[#8B949E]';
+  let badgeStyle = 'bg-[#181B20] text-[#8B949E] border-[#2C313A]';
   let label = status;
 
   switch (status) {
     case 'Healthy':
-      dotColor = 'bg-[#30D158]';
-      badgeStyle = 'bg-[#30D158]/10 text-[#30D158] border-[#30D158]/20';
+      dotColor = 'bg-[#2EA043]';
+      badgeStyle = 'bg-[#2EA043]/10 text-[#3FB950] border-[#2EA043]/25';
       label = 'Healthy';
       break;
     case 'Reorder Now':
-      dotColor = 'bg-[#FF9F0A]';
-      badgeStyle = 'bg-[#FF9F0A]/10 text-[#FF9F0A] border-[#FF9F0A]/20';
-      label = 'Reorder Level';
+      dotColor = 'bg-[#D29922]';
+      badgeStyle = 'bg-[#D29922]/10 text-[#E3B341] border-[#D29922]/25';
+      label = 'Below ROP';
       break;
     case 'Stockout Risk':
-      dotColor = 'bg-[#FF453A] animate-pulse';
-      badgeStyle = 'bg-[#FF453A]/10 text-[#FF453A] border-[#FF453A]/20';
-      label = 'Critical (< 7 Days)';
+      dotColor = 'bg-[#F85149]';
+      badgeStyle = 'bg-[#F85149]/10 text-[#FF7B72] border-[#F85149]/30';
+      label = 'Stockout Risk';
       break;
     case 'Overstocked':
-      dotColor = 'bg-[#BF5AF2]';
-      badgeStyle = 'bg-[#BF5AF2]/10 text-[#BF5AF2] border-[#BF5AF2]/20';
-      label = 'Overstocked';
+      dotColor = 'bg-[#8B949E]';
+      badgeStyle = 'bg-[#181B20] text-[#C9D1D9] border-[#2C313A]';
+      label = 'Excess Stock';
       break;
     default:
       break;
   }
 
   return (
-    <span className={`inline-flex items-center gap-1.5 rounded-full border font-medium tracking-tight ${sizeClass} ${badgeStyle}`}>
+    <span className={`inline-flex items-center gap-1.5 rounded-md border font-medium tabular-nums ${sizeClass} ${badgeStyle}`}>
       <span className={`h-1.5 w-1.5 rounded-full ${dotColor}`} />
       <span>{label}</span>
     </span>
@@ -43,24 +43,24 @@ export function StatusBadge({ status, size = 'md' }) {
 
 export function AbcBadge({ category, velocity }) {
   const getCategoryClass = (cat) => {
-    if (cat === 'A') return 'bg-white/10 text-white border-white/15';
-    if (cat === 'B') return 'bg-neutral-800/80 text-neutral-300 border-neutral-700/60';
-    return 'bg-neutral-900 text-neutral-400 border-neutral-800';
+    if (cat === 'A') return 'bg-[#181B20] text-[#E6EDF3] border-[#2C313A]';
+    if (cat === 'B') return 'bg-[#121418] text-[#8B949E] border-[#1F2227]';
+    return 'bg-[#0B0C0E] text-[#5A626D] border-[#1F2227]';
   };
 
   const getVelocityColor = (vel) => {
-    if (vel === 'Fast') return 'text-[#FF9F0A]';
-    if (vel === 'Steady') return 'text-[#30D158]';
-    return 'text-[#2997FF]';
+    if (vel === 'Fast') return 'text-[#E3B341]';
+    if (vel === 'Steady') return 'text-[#3FB950]';
+    return 'text-[#8B949E]';
   };
 
   return (
-    <div className="inline-flex items-center gap-1.5">
-      <span className={`px-2 py-0.5 rounded-md text-[11px] font-semibold border ${getCategoryClass(category)}`}>
-        Class {category}
+    <div className="inline-flex items-center gap-1.5 tabular-nums">
+      <span className={`px-1.5 py-0.5 rounded text-[10.5px] font-mono font-medium border ${getCategoryClass(category)}`}>
+        {category}
       </span>
       {velocity && (
-        <span className={`text-[11px] font-medium tracking-tight ${getVelocityColor(velocity)}`}>
+        <span className={`text-[11px] font-medium ${getVelocityColor(velocity)}`}>
           {velocity}
         </span>
       )}
@@ -70,18 +70,18 @@ export function AbcBadge({ category, velocity }) {
 
 export function ErrorTypeBadge({ errorType }) {
   const map = {
-    NEGATIVE_QTY: { label: 'Negative Quantity', color: 'text-[#FF453A] bg-[#FF453A]/10 border-[#FF453A]/20' },
-    MISSING_DATE: { label: 'Malformed Date', color: 'text-[#FF9F0A] bg-[#FF9F0A]/10 border-[#FF9F0A]/20' },
-    PRICE_OUTLIER: { label: 'Outlier Volume (>5x)', color: 'text-[#FF9F0A] bg-[#FF9F0A]/10 border-[#FF9F0A]/20' },
-    PRICE_BELOW_COST: { label: 'Margin Inversion', color: 'text-[#FF453A] bg-[#FF453A]/10 border-[#FF453A]/20' },
-    INVALID_SKU: { label: 'Missing Identifier', color: 'text-[#BF5AF2] bg-[#BF5AF2]/10 border-[#BF5AF2]/20' },
-    NON_NUMERIC: { label: 'Type Mismatch', color: 'text-neutral-300 bg-neutral-800 border-neutral-700' }
+    NEGATIVE_QTY:     { label: 'Negative Qty',       color: 'text-[#FF7B72] bg-[#F85149]/10 border-[#F85149]/25' },
+    MISSING_DATE:     { label: 'Invalid Date',       color: 'text-[#E3B341] bg-[#D29922]/10 border-[#D29922]/25' },
+    PRICE_OUTLIER:    { label: 'Volume Outlier',     color: 'text-[#E3B341] bg-[#D29922]/10 border-[#D29922]/25' },
+    PRICE_BELOW_COST: { label: 'Price < Unit Cost',  color: 'text-[#FF7B72] bg-[#F85149]/10 border-[#F85149]/25' },
+    INVALID_SKU:      { label: 'Missing SKU_ID',     color: 'text-[#C9D1D9] bg-[#181B20] border-[#2C313A]' },
+    NON_NUMERIC:      { label: 'Non-Numeric Field',  color: 'text-[#8B949E] bg-[#181B20] border-[#2C313A]' },
   };
 
-  const item = map[errorType] || { label: errorType, color: 'text-neutral-300 bg-neutral-800 border-neutral-700' };
+  const item = map[errorType] || { label: errorType, color: 'text-[#8B949E] bg-[#181B20] border-[#2C313A]' };
 
   return (
-    <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-mono tracking-tight border ${item.color}`}>
+    <span className={`inline-flex items-center px-2 py-0.5 rounded text-[10.5px] font-mono border ${item.color}`}>
       {item.label}
     </span>
   );
